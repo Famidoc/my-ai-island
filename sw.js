@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-island-pwa-v20261027_8';
+const CACHE_NAME = 'my-ai-island-pwa-v20261129_1';
 const STATIC_ASSETS = [
   './',
   './index.html',

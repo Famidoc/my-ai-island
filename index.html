@@ -2,6 +2,7 @@
 <html lang="zh-TW">
   <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>我的AI島 My AI Island — 張文華醫師的 AI 創作生態島</title>
     <base target="_top">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +21,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="description" content="歡迎登陸張文華醫師 (Famidoc Chang) 的「我的AI島」！結合溫暖水彩奇幻與未來科幻生態的互動式 AI 創作島嶼。">
 
-    <link rel="stylesheet" href="style.css?v=20261027_8">
+    <link rel="stylesheet" href="style.css?v=20261129_1">
 
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-XLWN2XBQ5F"></script>
     <script>
@@ -84,7 +85,7 @@
         </button>
 
         <!-- 原版 My AI Works 傳送門 -->
-        <a href="https://famidoc.github.io/my-ai-works/" target="_blank" rel="noopener" class="hud-ctrl-btn portal-link" title="前往原版 My AI Works 賽博終端展示平台">
+        <a href="https://famidoc.github.io/my-ai-works/" target="_blank" rel="noopener noreferrer" class="hud-ctrl-btn portal-link" title="前往原版 My AI Works 賽博終端展示平台">
           <span>🚀</span>
           <span class="ctrl-label">原版平台</span>
         </a>
@@ -223,7 +224,7 @@
 
       <footer class="island-footer">
         <strong>@2026 by <span>Famidoc Chang</span> &amp; <span>Antigravity /c Argon</span></strong><br>
-        我的AI島 My AI Island · 與 <a href="https://famidoc.github.io/my-ai-works/" target="_blank" rel="noopener">My AI Works</a> 共享雲端資料庫 · Powered by AI &amp; GitHub Pages.
+        我的AI島 My AI Island · 與 <a href="https://famidoc.github.io/my-ai-works/" target="_blank" rel="noopener noreferrer">My AI Works</a> 共享雲端資料庫 · Powered by AI &amp; GitHub Pages.
       </footer>
     </section>
 
@@ -318,9 +319,9 @@
                 </div>
               </div>
               <div class="social-btn-group">
-                <a href="https://mail.google.com/mail/?view=cm&fs=1&to=famidoctor@gmail.com&su=Hi_Famidoc_From_AI_Island" target="_blank" class="social-link">✉️ 寫信給島主 (EMAIL ME)</a>
-                <a href="https://www.facebook.com/zhang.wen.hua.948904/" target="_blank" class="social-link">📘 FACEBOOK 專頁</a>
-                <a href="https://famidoc.github.io/my-ai-works/" target="_blank" class="social-link secondary-link">🚀 原版 My AI Works</a>
+                <a href="https://mail.google.com/mail/?view=cm&fs=1&to=famidoctor@gmail.com&su=Hi_Famidoc_From_AI_Island" target="_blank" rel="noopener noreferrer" class="social-link">✉️ 寫信給島主 (EMAIL ME)</a>
+                <a href="https://www.facebook.com/zhang.wen.hua.948904/" target="_blank" rel="noopener noreferrer" class="social-link">📘 FACEBOOK 專頁</a>
+                <a href="https://famidoc.github.io/my-ai-works/" target="_blank" rel="noopener noreferrer" class="social-link secondary-link">🚀 原版 My AI Works</a>
               </div>
             </div>
             <div class="island-profile-right">
@@ -370,14 +371,14 @@
     <!-- ==========================================
          彩蛋彈窗：島主處方籤 & 薛丁格的橘貓 (#fortune-modal)
          ========================================== -->
-    <div id="fortune-modal" class="modal-overlay" onclick="closeFortuneModal(event)">
-      <div class="fortune-modal-card" onclick="event.stopPropagation()">
-        <button class="fortune-close-btn" onclick="closeFortuneModalDirect()">✕</button>
+    <dialog id="fortune-modal" class="island-dialog" closedby="any" aria-labelledby="fortune-modal-title">
+      <div class="fortune-modal-card">
+        <button type="button" class="fortune-close-btn" onclick="closeFortuneModalDirect()" aria-label="關閉處方籤">✕</button>
         <div class="fortune-header">
           <span class="fortune-cat-icon">🐈✨</span>
           <div>
             <span class="fortune-badge">QUANTUM PRESCRIPTION // 跨維度隨機奇遇</span>
-            <h3>島主今日處方籤 &amp; 薛丁格的橘貓</h3>
+            <h3 id="fortune-modal-title">島主今日處方籤 &amp; 薛丁格的橘貓</h3>
           </div>
         </div>
         <blockquote class="fortune-quote" id="fortune-quote-text">
@@ -386,20 +387,20 @@
         <div class="fortune-recommend-label">🎁 橘貓從平行宇宙為您叼來的推薦作品：</div>
         <div id="fortune-work-box" class="fortune-work-box"></div>
         <div class="fortune-actions">
-          <button class="fortune-draw-btn" onclick="drawNewFortune()">🎲 再抽一張處方籤</button>
-          <button class="fortune-open-btn" id="fortune-open-work-btn">🚀 立即鑑賞此作品 ▶</button>
+          <button type="button" class="fortune-draw-btn" onclick="drawNewFortune()">🎲 再抽一張處方籤</button>
+          <button type="button" class="fortune-open-btn" id="fortune-open-work-btn">🚀 立即鑑賞此作品 ▶</button>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- ==========================================
          單一作品鑑賞燈箱 (#modal) — 與 My AI Works 完全相容
          ========================================== -->
-    <div id="modal" class="modal-overlay" onclick="closeModal(event)">
-      <div class="nav-btn prev" onclick="changeSlide(-1)">&#10094;</div>
-      <div class="nav-btn next" onclick="changeSlide(1)">&#10095;</div>
-      <div class="modal-content" onclick="event.stopPropagation()">
-        <div class="close-btn" onclick="closeModalDirect()">×</div>
+    <dialog id="modal" class="island-dialog island-work-dialog" closedby="any" aria-labelledby="modal-title">
+      <button type="button" class="nav-btn prev" onclick="changeSlide(-1)" aria-label="上一件作品">&#10094;</button>
+      <button type="button" class="nav-btn next" onclick="changeSlide(1)" aria-label="下一件作品">&#10095;</button>
+      <div class="modal-content">
+        <button type="button" class="close-btn" onclick="closeModalDirect()" aria-label="關閉作品鑑賞">×</button>
         <div id="modal-media-container" class="modal-body"></div>
         <div class="modal-info">
           <span id="modal-tag" class="tag"></span>
@@ -420,14 +421,14 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- ==========================================
          專屬沉浸式小說閱讀彈窗 (#novel-modal) — 與 My AI Works 完全相容
          ========================================== -->
-    <div id="novel-modal" class="modal-overlay" onclick="closeNovelModal(event)">
-      <div class="novel-modal-content" onclick="event.stopPropagation()">
-        <div class="close-btn" onclick="closeNovelModalDirect()">×</div>
+    <dialog id="novel-modal" class="island-dialog island-novel-dialog" closedby="any" aria-labelledby="novel-overview-title">
+      <div class="novel-modal-content">
+        <button type="button" class="close-btn" onclick="closeNovelModalDirect()" aria-label="關閉小說閱讀器">×</button>
 
         <!-- 閱讀器工具列 -->
         <div class="reader-toolbar">
@@ -467,7 +468,7 @@
               </div>
               <div class="novel-desc-container">
                 <p id="novel-overview-desc" class="novel-overview-desc"></p>
-                <button id="novel-desc-toggle-btn" class="novel-desc-toggle-btn" onclick="toggleNovelDesc()" style="display: none;">展開完整設定大綱 ▾</button>
+                <button id="novel-desc-toggle-btn" class="novel-desc-toggle-btn" onclick="toggleNovelDesc()" aria-expanded="false" aria-controls="novel-overview-desc" style="display: none;">展開完整設定大綱 ▾</button>
               </div>
               <div class="novel-action-buttons">
                 <button class="novel-primary-btn" onclick="startReadingLatest()">開始閱讀最新章節 ▶</button>
@@ -522,19 +523,19 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- ==========================================
          PWA 安裝教學與一鍵登島彈窗 (#pwa-install-modal)
          ========================================== -->
-    <div id="pwa-install-modal" class="modal-overlay" onclick="closePwaModal(event)">
-      <div class="fortune-modal-card pwa-modal-card" onclick="event.stopPropagation()">
-        <button class="fortune-close-btn" onclick="closePwaModalDirect()">✕</button>
+    <dialog id="pwa-install-modal" class="island-dialog" closedby="any" aria-labelledby="pwa-modal-title">
+      <div class="fortune-modal-card pwa-modal-card">
+        <button type="button" class="fortune-close-btn" onclick="closePwaModalDirect()" aria-label="關閉安裝說明">✕</button>
         <div class="fortune-header">
           <img src="icon-192.png" alt="我的AI島 App" class="pwa-modal-icon">
           <div>
             <span class="fortune-badge">ISLAND OS // STANDALONE PWA</span>
-            <h3>將「我的AI島」安裝到您的裝置</h3>
+            <h3 id="pwa-modal-title">將「我的AI島」安裝到您的裝置</h3>
           </div>
         </div>
         <p class="pwa-modal-intro">
@@ -552,10 +553,10 @@
 
         <div class="fortune-actions">
           <button id="pwa-native-trigger-btn" class="fortune-open-btn" style="display: none;" onclick="triggerNativePwaPrompt()">📲 立即一鍵安裝 App</button>
-          <button class="fortune-draw-btn" onclick="closePwaModalDirect()">我知道了，繼續巡島</button>
+          <button type="button" class="fortune-draw-btn" onclick="closePwaModalDirect()">我知道了，繼續巡島</button>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- 離線與系統狀態輕量通知條 -->
     <div id="pwa-toast" class="pwa-toast" aria-live="polite"></div>
@@ -564,11 +565,11 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
     </div>
 
-    <script src="app.js?v=20261027_8"></script>
+    <script src="app.js?v=20261129_1"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js?v=20261027_8')
+          navigator.serviceWorker.register('./sw.js?v=20261129_1')
             .then(registration => {
               console.log('我的AI島 ServiceWorker 註冊成功，範圍為: ', registration.scope);
             })

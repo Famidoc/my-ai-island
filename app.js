@@ -179,15 +179,98 @@ const shareIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height=
 const commentIconModal = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom; margin-right: 6px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
 
 // ==========================================================================
-// 系統初始化與安全網路請求
+// 系統初始化、原生 <dialog> 管理與安全網路請求
 // ==========================================================================
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
+}
+
+function openDialog(dialog) {
+  if (!dialog) return;
+  dialog.removeAttribute('data-closing');
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+}
+
+async function closeDialog(dialog) {
+  if (!dialog || !dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  dialog.close();
+}
+
+function initIslandDialogs() {
+  const dialogs = document.querySelectorAll('dialog.island-dialog');
+  const needsClosedByFallback = !('closedBy' in HTMLDialogElement.prototype);
+  const isOutsideDialog = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+
+  dialogs.forEach((dialog) => {
+    dialog.addEventListener('cancel', (event) => {
+      if (!supportsTopLayerExit()) {
+        event.preventDefault();
+        closeDialog(dialog);
+      }
+    });
+
+    if (needsClosedByFallback && dialog.getAttribute('closedby') === 'any') {
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutsideDialog(e, dialog);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutsideDialog(e, dialog)) {
+          closeDialog(dialog);
+        }
+        pressedOutside = false;
+      });
+    }
+  });
+
+  document.getElementById('modal')?.addEventListener('close', () => {
+    const container = document.getElementById('modal-media-container');
+    if (container) container.replaceChildren();
+    syncAmbientAudioState();
+  });
+
+  document.getElementById('novel-modal')?.addEventListener('close', () => {
+    syncAmbientAudioState();
+  });
+}
+
 async function safeFetchJson(url, options = {}, retries = 2, delayMs = 1500, timeoutMs = 15000) {
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, { ...options, signal: controller.signal });
-      clearTimeout(timeoutId);
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
       const rawText = await res.text();
       const trimmed = rawText.trim();
       if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<head')) {
@@ -195,7 +278,6 @@ async function safeFetchJson(url, options = {}, retries = 2, delayMs = 1500, tim
       }
       return JSON.parse(rawText);
     } catch (err) {
-      clearTimeout(timeoutId);
       if (attempt === retries) throw err;
       await new Promise(resolve => setTimeout(resolve, delayMs));
     }
@@ -230,21 +312,17 @@ window.onload = function() {
     setDayNightMode(true);
   }
 
+  initIslandDialogs();
   loadData();
   checkSubscribeIntent();
   setupPwaManager();
   setupAmbientAudioAutoStart();
   window.addEventListener('hashchange', checkSubscribeIntent);
 
-  // 鍵盤 Esc 關閉視窗支援
+  // 鍵盤 Esc 關閉視窗支援 (原生 <dialog> 自行處理 Esc，此處僅處理展館艙)
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      const pwaModal = document.getElementById('pwa-install-modal');
-      if (document.getElementById('modal').style.display === 'block') closeModalDirect();
-      else if (document.getElementById('novel-modal').style.display === 'block') closeNovelModalDirect();
-      else if (document.getElementById('fortune-modal').style.display === 'block') closeFortuneModalDirect();
-      else if (pwaModal && pwaModal.style.display === 'block') closePwaModalDirect();
-      else if (document.getElementById('pavilion-modal').classList.contains('open')) closePavilion();
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      if (document.getElementById('pavilion-modal').classList.contains('open')) closePavilion();
     }
   });
 };
@@ -350,7 +428,7 @@ function initData(data) {
 function renderIslandLandmarks() {
   const layer = document.getElementById('landmarks-layer');
   if (!layer) return;
-  layer.innerHTML = '';
+  layer.replaceChildren();
 
   ISLAND_LANDMARKS.forEach((lm, idx) => {
     const btn = document.createElement('button');
@@ -666,7 +744,7 @@ function renderPavilionGallery() {
   if (countPill) countPill.innerText = `本館共 ${pavilionList.length} 件創作`;
 
   const grid = document.getElementById('pavilion-gallery-grid');
-  grid.innerHTML = '';
+  grid.replaceChildren();
   pavilionRenderedCount = 0;
 
   if (pavilionList.length === 0) {
@@ -735,9 +813,9 @@ function renderLeaderboard(metric = 'views') {
 
   const listEl = document.getElementById('leaderboard-list');
   if (!listEl) return;
-  listEl.innerHTML = '';
+  listEl.replaceChildren();
 
-  const sorted = [...allData].sort((a, b) => {
+  const sorted = allData.toSorted((a, b) => {
     if (metric === 'likes') return (b.likes || 0) - (a.likes || 0);
     return (b.viewCount || 0) - (a.viewCount || 0);
   }).slice(0, 10);
@@ -867,8 +945,8 @@ function setupIslandParticles() {
 // ==========================================================================
 function isUserInPavilionOrModal() {
   const pavOpen = document.getElementById('pavilion-modal')?.classList.contains('open');
-  const modalOpen = document.getElementById('modal')?.style.display === 'block';
-  const novelOpen = document.getElementById('novel-modal')?.style.display === 'block';
+  const modalOpen = Boolean(document.getElementById('modal')?.open);
+  const novelOpen = Boolean(document.getElementById('novel-modal')?.open);
   const listViewActive = document.getElementById('island-list-view')?.classList.contains('active');
   return Boolean(pavOpen || modalOpen || novelOpen || listViewActive);
 }
@@ -1196,8 +1274,7 @@ function toggleAmbientAudio() {
 // ==========================================================================
 function openFortuneModal() {
   drawNewFortune();
-  document.getElementById('fortune-modal').style.display = 'block';
-  document.body.style.overflow = 'hidden';
+  openDialog(document.getElementById('fortune-modal'));
 }
 
 function drawNewFortune() {
@@ -1252,8 +1329,7 @@ function drawNewFortune() {
 }
 
 function closeFortuneModalDirect() {
-  document.getElementById('fortune-modal').style.display = 'none';
-  document.body.style.overflow = '';
+  closeDialog(document.getElementById('fortune-modal'));
 }
 
 function closeFortuneModal(e) {
@@ -1315,7 +1391,7 @@ function updateGallery() {
   const containerId = 'gallery-' + (currentType === 'apps' ? 'apps' : (currentType === 'novel' ? 'novels' : currentType + 's'));
   const container = document.getElementById(containerId);
   if (container) {
-    container.innerHTML = '';
+    container.replaceChildren();
     currentRenderedCount = 0;
     loadMoreItems();
   }
@@ -1402,8 +1478,7 @@ function openModal(item) {
   fetch(`${GAS_URL}?action=updateViewCount&resourceId=${item.id}`).catch(() => {});
 
   renderModalContent(item);
-  document.getElementById('modal').style.display = 'block';
-  document.body.style.overflow = 'hidden';
+  openDialog(document.getElementById('modal'));
   syncAmbientAudioState();
 }
 
@@ -1422,9 +1497,9 @@ function renderModalContent(explicitItem = null) {
     <span id="modal-cmt-count" style="font-size: 1.05rem; color: var(--neon-yellow); margin-left: 14px;">${commentIconModal}${item.commentCount || 0}</span>`;
 
   tag.innerText = item.tag || (item.type.toUpperCase() + ' WORK');
-  container.innerHTML = '';
-  desc.innerHTML = '';
-  actionsContainer.innerHTML = '';
+  container.replaceChildren();
+  desc.replaceChildren();
+  actionsContainer.replaceChildren();
 
   let realId = item.id.includes('@') ? item.id.split('@')[0] : item.id;
   if (item.type.toLowerCase() === 'video') {
@@ -1487,7 +1562,7 @@ function fetchComments(resourceId) {
       if (json.status === 'success') {
         currentComments = (json.data || []).reverse();
         renderedCommentCount = 0;
-        document.getElementById('comments-list').innerHTML = '';
+        document.getElementById('comments-list').replaceChildren();
         if (currentComments.length === 0) {
           document.getElementById('comments-list').innerHTML = '尚無留言，歡迎成為第一位留下足跡的登島訪客！';
         } else {
@@ -1656,10 +1731,10 @@ function changeSlide(n) {
 }
 
 function closeModalDirect() {
-  document.getElementById('modal').style.display = 'none';
-  document.body.style.overflow = '';
+  const modalEl = document.getElementById('modal');
+  closeDialog(modalEl);
   const container = document.getElementById('modal-media-container');
-  if (container) container.innerHTML = '';
+  if (container) container.replaceChildren();
   syncAmbientAudioState();
 }
 
@@ -1700,10 +1775,14 @@ function openNovelModal(item, targetChapterIndex = null) {
     if (toggleBtn) {
       toggleBtn.style.display = 'inline-flex';
       toggleBtn.innerText = '展開完整設定大綱 ▾';
+      toggleBtn.setAttribute('aria-expanded', 'false');
     }
   } else {
     if (spoilerNotice) spoilerNotice.style.display = 'none';
-    if (toggleBtn) toggleBtn.style.display = 'none';
+    if (toggleBtn) {
+      toggleBtn.style.display = 'none';
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
     descEl.classList.add('expanded');
   }
 
@@ -1721,8 +1800,7 @@ function openNovelModal(item, targetChapterIndex = null) {
     showNovelOverview();
   }
 
-  document.getElementById('novel-modal').style.display = 'block';
-  document.body.style.overflow = 'hidden';
+  openDialog(document.getElementById('novel-modal'));
   syncAmbientAudioState();
 }
 
@@ -1746,7 +1824,7 @@ function populateChapterSelectAndTOC(chapters) {
   const select = document.getElementById('novel-chapter-select');
   const tocList = document.getElementById('novel-toc-list');
   select.innerHTML = '<option value="0">📑 書籍概覽與目錄</option>';
-  tocList.innerHTML = '';
+  tocList.replaceChildren();
 
   if (chapters.length === 0) {
     tocList.innerHTML = '<div style="color: #888; grid-column: 1 / -1; text-align: center; padding: 20px;">作者目前正準備上架各章節，敬請期待！</div>';
@@ -1782,6 +1860,7 @@ function toggleNovelDesc() {
   const isExpanded = descEl.classList.toggle('expanded');
   if (toggleBtn) {
     toggleBtn.innerText = isExpanded ? '收合大綱 ▴' : '展開完整設定大綱 ▾';
+    toggleBtn.setAttribute('aria-expanded', String(isExpanded));
   }
 }
 
@@ -1916,8 +1995,7 @@ function closeNovelModal(event) {
 }
 
 function closeNovelModalDirect() {
-  document.getElementById('novel-modal').style.display = 'none';
-  document.body.style.overflow = '';
+  closeDialog(document.getElementById('novel-modal'));
   syncAmbientAudioState();
 }
 
@@ -1936,7 +2014,7 @@ function fetchChapterComments(chapterId) {
 
 function renderChapterComments(comments) {
   const listEl = document.getElementById('chapter-comments-list');
-  listEl.innerHTML = '';
+  listEl.replaceChildren();
   if (!comments || comments.length === 0) {
     listEl.innerHTML = '<div class="comments-status">目前尚無留言，歡迎發表您對本章的想法！</div>';
     return;
@@ -2144,7 +2222,7 @@ function openPwaInstallModal() {
     `;
   }
 
-  modal.style.display = 'block';
+  openDialog(modal);
 }
 
 function closePwaModal(event) {
@@ -2154,8 +2232,7 @@ function closePwaModal(event) {
 }
 
 function closePwaModalDirect() {
-  const modal = document.getElementById('pwa-install-modal');
-  if (modal) modal.style.display = 'none';
+  closeDialog(document.getElementById('pwa-install-modal'));
 }
 
 function showPwaToast(message, durationMs = 3500) {
