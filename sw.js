@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-island-pwa-v20261129_1';
+const CACHE_NAME = 'my-ai-island-pwa-v20261218_1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const STATIC_ASSETS = [
   './icon-512.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',
-  './island-map.png'
+  './island-map.png',
+  './qr-island.svg'
 ];
 
 self.addEventListener('install', (event) => {
